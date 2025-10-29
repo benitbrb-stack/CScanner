@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lettore Coupon</title>
+<script src="https://unpkg.com/html5-qrcode"></script>
+<style>
+  body {
+    background-color: #000;
+    color: #eee;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    margin: 0;
+    padding: 20px;
+  }
+  h1 {
+    color: #ffa500;
+  }
+  input, button {
+    padding: 10px;
+    margin: 10px;
+    border-radius: 8px;
+    border: none;
+    font-size: 16px;
+  }
+  input[type="file"], input[type="text"] {
+    background-color: #222;
+    color: #fff;
+  }
+  #scanBtn {
+    background-color: #ff8800;
+    color: white;
+  }
+  #searchBtn, #clearBtn {
+    background-color: #555;
+    color: white;
+  }
+  #result {
+    margin-top: 20px;
+    font-size: 18px;
+  }
+  #whatsappBtn {
+    display: none;
+    background-color: #25D366;
+    color: white;
+    font-weight: bold;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  #whatsappBtn img {
+    width: 20px;
+    height: 20px;
+  }
+  #reader {
+    width: 300px;
+    margin: 20px auto;
+    display: none;
+  }
+</style>
+</head>
+<body>
+  <h1>Lettore Coupon</h1>
+  <input type="file" id="csvFile" accept=".csv"><br>
+  <input type="text" id="searchInput" placeholder="Inserisci numero coupon">
+  <button id="searchBtn">Cerca</button>
+  <button id="scanBtn">Scansiona QR</button>
+  <button id="clearBtn">Pulisci</button>
+  <div id="reader"></div>
+  <div id="result"></div>
+  <button id="whatsappBtn">
+    <img src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg" alt="WhatsApp">Condividi
+  </button>
+
+<script>
+let coupons = [];
+const fileInput = document.getElementById('csvFile');
+const searchInput = document.getElementById('searchInput');
+const resultDiv = document.getElementById('result');
+const whatsappBtn = document.getElementById('whatsappBtn');
+const readerDiv = document.getElementById('reader');
+let html5QrCode;
+
+// --- Legge CSV ---
+fileInput.addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  const reader = new FileReader();
+  reader.onload = function(event) {
+    const lines = event.target.result.split('\n').map(l => l.trim()).filter(l => l);
+    coupons = lines.map(line => line.split(','));
+    alert("File CSV caricato con successo!");
+  };
+  reader.readAsText(file);
+});
+
+// --- Cerca manualmente ---
+document.getElementById('searchBtn').addEventListener('click', function() {
+  const query = searchInput.value.trim();
+  cercaCoupon(query);
+});
+
+// --- Scansione QR ---
+document.getElementById('scanBtn').addEventListener('click', function() {
+  if (readerDiv.style.display === "none") {
+    readerDiv.style.display = "block";
+    html5QrCode = new Html5Qrcode("reader");
+    html5QrCode.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: 250 },
+      qrCodeMessage => {
+        html5QrCode.stop();
+        readerDiv.style.display = "none";
+        searchInput.value = qrCodeMessage;
+        cercaCoupon(qrCodeMessage);
+      }
+    ).catch(err => {
+      alert("Errore avvio fotocamera: " + err);
+    });
+  } else {
+    readerDiv.style.display = "none";
+    html5QrCode.stop();
+  }
+});
+
+// --- Funzione di ricerca ---
+function cercaCoupon(numero) {
+  if (!numero) return alert("Inserisci o scansiona un numero coupon!");
+  const found = coupons.find(row => row[0].trim() === numero);
+  if (found) {
+    resultDiv.innerHTML = `<b>Coupon trovato:</b> ${found.join(' | ')}`;
+  } else {
+    resultDiv.innerHTML = `<b>Numero:</b> ${numero} (non trovato nel CSV)`;
+  }
+
+  // Mostra pulsante WhatsApp sempre se c'è un numero valido
+  whatsappBtn.style.display = "inline-flex";
+  whatsappBtn.onclick = () => {
+    const msg = `Coupon ${numero}`;
+    const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    window.open(url, '_blank');
+  };
+}
+
+// --- Pulisce tutto ---
+document.getElementById('clearBtn').addEventListener('click', function() {
+  searchInput.value = "";
+  resultDiv.innerHTML = "";
+  whatsappBtn.style.display = "none";
+});
+</script>
+</body>
+</html>
